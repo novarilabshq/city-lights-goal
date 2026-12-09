@@ -1,0 +1,245 @@
+(function () {
+  var W = 960, H = 440, GROUND = 340, ROAD = 374, SKYLINE_END = 940;
+  var THEMES = {
+    midnight:  { sky: ['#0b1030', '#2b2f6b'], far: '#1b2050', near: ['#12163a', '#171c46', '#0f1333'], off: '#262c5c', on: ['#ffd36b', '#ffe7a8', '#ffb35c'], moon: '#f4f1d8', accent: '#ffd36b', water: '#0a0e2a' },
+  };
+  var AMOUNT = { tip: true, cheer: true };
+  var latestName = '', baseGoal = 0, advanceAt = 0, bannerUntil = 0, level = 0, audio = null;
+  var cars = [], people = [], clouds = [];
+  var cfg = { title: 'FOLLOWER GOAL', goal: 50, theme: 'midnight', type: 'follower', mode: 'total', fireworks: 'yes', names: 'yes', next: 'no', step: 0, sound: 'no', volume: 40, currency: '$' };
+  var count = 0, shown = 0, celebrated = false, lastSessionAt = 0;
+  var cv = document.getElementById('city'), g = cv.getContext('2d');
+  var towers = [], backs = [], windows = [], stars = [], flakes = [], tags = [], sparks = [], partyUntil = 0, nextRocket = 0;
+
+  var seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  function build() {
+    seed = 7; towers = []; backs = []; windows = []; stars = []; flakes = [];
+    var x = 18, i;
+    cars = []; people = []; clouds = [];
+    while (x < SKYLINE_END - 60) {
+      var cols = 2 + Math.floor(rnd() * 3), w = cols * 17 + 11;
+      if (x + w > SKYLINE_END) break;
+      var mid = 1 - Math.abs((x + w / 2) / SKYLINE_END - 0.5) * 2;
+      var rows = 3 + Math.floor(rnd() * 3 + mid * 4), h = rows * 19 + 14;
+      var t = { x: x, w: w, h: h, c: Math.floor(rnd() * 3), roof: Math.floor(rnd() * 5), sign: rnd() < 0.28, sk: Math.floor(rnd() * 3) };
+      towers.push(t);
+      for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++)
+        windows.push({ x: x + 9 + c * 17, y: GROUND - h + 11 + r * 19, k: Math.floor(rnd() * 3), glow: 0 });
+      x += w + 3 + Math.floor(rnd() * 5);
+    }
+    var shift = (SKYLINE_END - x) / 2 + 8;
+    towers.forEach(function (t) { t.x += shift; });
+    windows.forEach(function (w) { w.x += shift; });
+    for (x = 0; x < W; x += 46) backs.push({ x: x, w: 40, h: 70 + rnd() * 120 });
+    // fixed random lighting order
+    for (i = windows.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), s = windows[i]; windows[i] = windows[j]; windows[j] = s; }
+    for (i = 0; i < 70; i++) stars.push({ x: rnd() * W, y: rnd() * 150, p: rnd() * 6 });
+    var paint = ['#ff6b6b', '#5ec8ff', '#ffd36b', '#c59bff', '#7ee0a1', '#ffffff'];
+    for (i = 0; i < 8; i++) cars.push({ x: i * 137 + rnd() * 60, dir: i % 2 ? 1 : -1, v: 42 + rnd() * 40, c: paint[i % 6] });
+    for (i = 0; i < 16; i++) people.push({ x: rnd() * W, dir: rnd() < 0.5 ? 1 : -1, v: 9 + rnd() * 12, c: paint[Math.floor(rnd() * 6)], p: rnd() * 6 });
+    for (i = 0; i < 6; i++) clouds.push({ x: rnd() * W, y: 20 + rnd() * 110, s: 0.7 + rnd() * 0.9, v: 4 + rnd() * 7 });
+    for (i = 0; i < 130; i++) flakes.push({ x: rnd() * W, y: rnd() * H, s: 1 + rnd() * 2, v: 14 + rnd() * 24 });
+  }
+
+  function litTarget() {
+    if (count <= 0) return 0;
+    return Math.min(windows.length, Math.max(1, Math.round(count / cfg.goal * windows.length)));
+  }
+  function fmt(n) {
+    var t = String(Math.round(n * 100) / 100);
+    return cfg.type === 'tip' ? cfg.currency + t : t;
+  }
+  function el(id) { return document.getElementById(id); }
+  function hud() {
+    var p = Math.min(1, count / cfg.goal);
+    el('title').textContent = cfg.title;
+    el('num').textContent = fmt(count) + ' / ' + fmt(cfg.goal);
+    el('fill').style.width = (p * 100) + '%';
+    var left = Math.max(0, cfg.goal - count);
+    el('sub').textContent = (left ? fmt(left) + ' to go' : 'Goal reached!') + (latestName && cfg.names === 'yes' ? '  |  Latest: ' + latestName : '');
+  }
+  function levelOf() { return Math.min(4, Math.floor(count / cfg.goal * 4 + 1e-9)); }
+  function notes() {}
+  function rollGoal() {}
+  function setCount(n, quiet) {
+    var before = shown, was = level;
+    count = Math.max(0, n); shown = litTarget(); level = levelOf();
+    if (count >= cfg.goal && !celebrated) {
+      celebrated = true; document.body.classList.add('done');
+      if (!quiet) {
+        var t = performance.now();
+        bannerUntil = t + 9000;
+        if (cfg.next === 'yes') advanceAt = t + 12000;
+        notes([523, 659, 784, 1047, 784, 1047], 0.16);
+      }
+    }
+    if (count < cfg.goal) { celebrated = false; partyUntil = 0; bannerUntil = 0; advanceAt = 0; document.body.classList.remove('done'); }
+    if (!quiet && level > was && level < 4) notes([392, 523, 659], 0.11);
+    hud();
+    return before;
+  }
+  function tag(name, idx) {
+    if (cfg.names !== 'yes' || !name || idx < 0) return;
+    var w = windows[idx];
+    tags.push({ name: String(name).slice(0, 25), x: w.x + 5, y: w.y, born: performance.now() });
+    if (tags.length > 4) tags.shift();
+  }
+
+  function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+  function drawStreet(T, now, dt) {
+    var nCars = [1, 3, 5, 7, 8][level], nPeople = count > 0 ? Math.max(2, Math.round(Math.min(1, count / cfg.goal) * 16)) : 0, i;
+    for (var lx2 = 70; lx2 < W; lx2 += 120) {
+      rect(lx2, GROUND - 30, 2, 30, '#2a2e44'); rect(lx2 - 5, GROUND - 32, 12, 3, '#2a2e44');
+      var lg = g.createRadialGradient(lx2 + 1, GROUND - 28, 1, lx2 + 1, GROUND - 28, 20); lg.addColorStop(0, 'rgba(255,233,168,0.55)'); lg.addColorStop(1, 'rgba(255,233,168,0)'); g.globalAlpha = 1; g.fillStyle = lg; g.fillRect(lx2 - 20, GROUND - 48, 42, 42);
+      g.globalAlpha = 1; rect(lx2 - 3, GROUND - 30, 8, 3, '#ffe9a8');
+      var tx = lx2 + 60, canopy = T.petals ? '#ffb3cc' : T.snow ? '#e8f2ff' : cfg.theme === 'halloween' ? '#3a2150' : cfg.theme === 'sunset' ? '#3d5a40' : '#1f4a3a';
+      rect(tx, GROUND - 10, 2, 10, '#3a2a2a'); g.fillStyle = canopy; g.beginPath(); g.arc(tx + 1, GROUND - 15, 8, 0, 7); g.fill();
+    }
+    for (i = 0; i < nPeople; i++) {
+      var p = people[i]; p.x = (p.x + p.dir * p.v * dt + W) % W;
+      var step = Math.sin(now / 140 + p.p) * 2.5, y = GROUND - 12;
+      rect(p.x - 2, y, 5, 7, p.c); g.fillStyle = '#ffd9b3'; g.beginPath(); g.arc(p.x + 0.5, y - 3, 3, 0, 7); g.fill();
+      rect(p.x - 2 + step, y + 7, 2, 5, '#c9cde0'); rect(p.x + 1 - step, y + 7, 2, 5, '#c9cde0');
+    }
+    for (i = 0; i < nCars; i++) {
+      var c = cars[i]; c.x = (c.x + c.dir * c.v * dt + W + 120) % (W + 120);
+      var x = c.x - 60, cy = c.dir > 0 ? GROUND + 24 : GROUND + 8;
+      g.globalAlpha = 0.25; rect(c.dir > 0 ? x + 34 : x - 26, cy + 4, 26, 5, '#fff6c0'); g.globalAlpha = 1;
+      rect(x, cy + 2, 34, 8, c.c); rect(x + 8, cy - 4, 18, 7, c.c); rect(x + 11, cy - 3, 12, 4, '#1b2038');
+      g.fillStyle = '#05060b'; g.beginPath(); g.arc(x + 7, cy + 10, 3.5, 0, 7); g.arc(x + 27, cy + 10, 3.5, 0, 7); g.fill();
+    }
+  }
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var T = THEMES[cfg.theme] || THEMES.midnight;
+    g.clearRect(0, 0, W, H);
+    g.save();
+    g.beginPath(); g.roundRect(0, 0, W, H, 22); g.clip();
+    var sky = g.createLinearGradient(0, 0, 0, GROUND);
+    sky.addColorStop(0, T.sky[0]); sky.addColorStop(1, T.sky[1]);
+    rect(0, 0, W, GROUND, sky);
+    stars.forEach(function (s) { g.globalAlpha = 0.35 + 0.35 * Math.sin(now / 700 + s.p); rect(s.x, s.y, 2, 2, '#fff'); });
+    g.globalAlpha = 1;
+    g.fillStyle = T.moon; g.beginPath(); g.arc(W - 78, 62, 30, 0, 7); g.fill();
+    g.globalAlpha = 0.12; g.fillStyle = '#000'; [[-9, -6, 6], [8, 9, 5], [4, -14, 3.5]].forEach(function (c) { g.beginPath(); g.arc(W - 78 + c[0], 62 + c[1], c[2], 0, 7); g.fill(); }); g.globalAlpha = 1;
+    clouds.forEach(function (c) {
+      c.x += c.v * dt; if (c.x > W + 90) c.x = -90;
+      g.globalAlpha = T.rain ? 0.22 : 0.08; g.fillStyle = '#cfd8ff';
+      [[0, 0, 46, 12], [-26, 5, 30, 9], [28, 5, 34, 10], [6, -8, 28, 10]].forEach(function (p) { g.beginPath(); g.ellipse(c.x + p[0] * c.s, c.y + p[1] * c.s, p[2] * c.s, p[3] * c.s, 0, 0, 7); g.fill(); });
+    });
+    g.globalAlpha = 1;
+    if (cfg.theme === 'synthwave') for (var b = 0; b < 4; b++) rect(W - 112, 66 + b * 7, 68, 2 + b * 0.6, T.sky[0]);
+    else if (cfg.theme === 'midnight') { g.fillStyle = T.sky[0]; g.beginPath(); g.arc(W - 64, 53, 27, 0, 7); g.fill(); }
+    backs.forEach(function (t) { rect(t.x, GROUND - t.h, t.w, t.h, T.far); });
+
+    towers.forEach(function (t) {
+      var y = GROUND - t.h, c = T.near[t.c];
+      rect(t.x, y, t.w, t.h, c);
+      g.globalAlpha = 0.07; rect(t.x, y, 2, t.h, '#fff'); rect(t.x, y, t.w, 2, '#fff'); g.globalAlpha = 1;
+      if (t.roof === 1) rect(t.x + t.w / 2 - 1, y - 18, 2, 18, c);
+      if (t.roof === 2) rect(t.x + 6, y - 7, t.w - 12, 7, c);
+      if (t.roof === 3) { rect(t.x + 5, y - 9, 12, 9, c); rect(t.x + 6, y - 13, 10, 4, c); rect(t.x + 7, y - 9, 2, 9, 'rgba(255,255,255,0.08)'); }
+      if (t.roof === 4) {
+        rect(t.x + t.w / 2 - 1, y - 24, 2, 24, c);
+        if (Math.floor(now / 700 + t.x) % 2) { g.fillStyle = '#ff4a4a'; g.beginPath(); g.arc(t.x + t.w / 2, y - 25, 2.4, 0, 7); g.fill(); }
+      }
+      rect(t.x + t.w / 2 - 6, GROUND - 10, 12, 10, shown > 0 ? T.on[t.c] : T.off);
+      if (shown > 0) { g.globalAlpha = 0.18; rect(t.x + t.w / 2 - 9, GROUND - 13, 18, 13, T.on[t.c]); g.globalAlpha = 1; }
+      if (T.snow) rect(t.x - 2, y - 3, t.w + 4, 5, '#eef6ff');
+    });
+    var party = now < partyUntil;
+    windows.forEach(function (w, i) {
+      var want = i < shown ? 1 : 0;
+      w.glow += (want - w.glow) * Math.min(1, dt * 3);
+      rect(w.x, w.y, 9, 11, T.off);
+      if (w.glow > 0.02) {
+        var col = T.on[party ? Math.floor(now / 220 + i) % 3 : w.k];
+        g.globalAlpha = w.glow * 0.18; rect(w.x - 3, w.y - 3, 15, 17, col);
+        g.globalAlpha = w.glow; rect(w.x, w.y, 9, 11, col);
+        g.globalAlpha = 1;
+      }
+    });
+    // road, then water with reflections
+    rect(0, GROUND, W, ROAD - GROUND, '#171a26');
+    rect(0, GROUND, W, 5, T.snow ? '#eef6ff' : '#3b3f55');
+    for (var lx = 8; lx < W; lx += 44) rect(lx, GROUND + 19, 20, 2, '#575c76');
+    rect(0, ROAD, W, H - ROAD, T.water);
+    drawStreet(T, now, dt);
+    windows.forEach(function (w, i) {
+      if (w.glow < 0.05) return;
+      var ry = ROAD + 4 + (GROUND - w.y - 11) * 0.34;
+      g.globalAlpha = w.glow * (T.snow ? 0.55 : 0.32);
+      rect(w.x + Math.sin(now / 500 + ry) * 2, ry, 9, 2, T.on[w.k]);
+    });
+    g.globalAlpha = 1;
+    g.globalAlpha = 1;
+    g.restore();
+
+    if (now < bannerUntil) {
+      var k = Math.min(1, (9000 - (bannerUntil - now)) / 350), by = 60 + k * 70;
+      g.globalAlpha = k; g.fillStyle = T.accent; g.beginPath(); g.roundRect(W / 2 - 180, by - 36, 360, 72, 14); g.fill();
+      g.fillStyle = '#12163a'; g.font = "700 40px 'Chakra Petch', 'Trebuchet MS', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('GOAL REACHED!', W / 2, by + 2); g.globalAlpha = 1;
+    }
+    if (advanceAt && now > advanceAt) { advanceAt = 0; rollGoal(); }
+
+    tags = tags.filter(function (t) { return now - t.born < 4500; });
+    g.font = "600 19px 'Chakra Petch', 'Trebuchet MS', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
+    tags.forEach(function (t) {
+      var age = (now - t.born) / 1000, lift = Math.min(1, age * 3) * 34;
+      var tw = g.measureText(t.name).width + 22, x = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, t.x)), y = Math.max(18, t.y - lift);
+      g.globalAlpha = Math.min(1, (4.5 - age) * 2);
+      rect(x - 1, y, 2, Math.max(0, t.y - y), T.accent);
+      g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - tw / 2, y - 15, tw, 30, 8); g.fill();
+      g.fillStyle = '#12163a'; g.fillText(t.name, x, y + 1);
+    });
+    g.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+
+  function apply(f) {
+    Object.keys(cfg).forEach(function (k) { if (k === 'theme' || k === 'next' || k === 'sound') return; if (f && f[k] !== undefined && f[k] !== '') cfg[k] = f[k]; });
+    cfg.goal = Math.max(1, Number(cfg.goal) || 50); baseGoal = cfg.goal;
+    document.body.dataset.theme = cfg.theme;
+    document.documentElement.style.setProperty('--accent', (THEMES[cfg.theme] || THEMES.midnight).accent);
+  }
+  function key() { return cfg.type + (cfg.mode === 'session' ? '-session' : '-total'); }
+  function read(data) {
+    var d = data && data[key()], v = d && d[AMOUNT[cfg.type] ? 'amount' : 'count'];
+    return typeof v === 'number' ? v : null;
+  }
+
+  window.addEventListener('onWidgetLoad', function (o) {
+    apply(o.detail.fieldData);
+    var data = o.detail.session && o.detail.session.data;
+    var n = read(data), l = data && data[cfg.type + '-latest'];
+    latestName = (l && l.name) || ''; tags = []; bannerUntil = partyUntil = advanceAt = 0; celebrated = false;
+    count = n === null ? 0 : n;
+    if (cfg.next === 'yes' && count >= cfg.goal) rollGoal();
+    setCount(count, true);
+  });
+  window.addEventListener('onSessionUpdate', function (o) {
+    var n = read(o.detail.session);
+    if (n === null) return;
+    lastSessionAt = Date.now();
+    if (n !== count) setCount(n);
+  });
+  window.addEventListener('onEventReceived', function (o) {
+    var d = o.detail || {};
+    if (d.listener !== cfg.type + '-latest') return;
+    var ev = d.event || {};
+    if (ev.bulkGifted) return;
+    var at = Date.now(), idx = shown;
+    setTimeout(function () {
+      // fall back to adding it ourselves when no session update came with this event
+      if (lastSessionAt < at - 1000) setCount(count + (AMOUNT[cfg.type] ? Number(ev.amount) || 0 : 1));
+      latestName = String(ev.name || '').slice(0, 25); hud();
+      notes([880, 1175], 0.09);
+      tag(ev.name, Math.min(windows.length - 1, Math.max(idx, shown - 1)));
+    }, 900);
+  });
+
+  build(); apply({}); hud(); requestAnimationFrame(frame);
+})();

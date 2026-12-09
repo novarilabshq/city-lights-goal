@@ -1,0 +1,13 @@
+HOW TO ADD IT TO YOUR STREAM (about 5 minutes)
+
+1. Sign in at streamelements.com with your Twitch account.
+2. Create a new overlay (1920x1080).
+3. Add widget > Static / Custom > Custom Widget.
+4. Select the widget and click "Open Editor".
+5. In each tab (HTML, CSS, JS, FIELDS), delete everything and paste the text from:
+   1-HTML.txt, 2-CSS.txt, 3-JS.txt, 4-FIELDS.txt
+6. Click "Done". Set the widget size to 960 x 440 and drag it where you like.
+7. Change goal, title and other settings in the left panel.
+8. Save, copy the overlay URL and add it in OBS as a Browser Source (1920x1080).
+
+Note: setup and goal counting rely on StreamElements. If StreamElements changes its system, the widget may need an update.

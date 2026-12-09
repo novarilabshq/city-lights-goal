@@ -1,0 +1,47 @@
+{
+  "title": {
+    "type": "text",
+    "label": "Title",
+    "value": "FOLLOWER GOAL"
+  },
+  "goal": {
+    "type": "number",
+    "label": "Goal",
+    "value": 50,
+    "min": 1
+  },
+  "type": {
+    "type": "dropdown",
+    "label": "Count",
+    "value": "follower",
+    "options": {
+      "follower": "Followers",
+      "subscriber": "Subscribers",
+      "tip": "Tips / donations",
+      "cheer": "Bits"
+    }
+  },
+  "mode": {
+    "type": "dropdown",
+    "label": "Counting",
+    "value": "total",
+    "options": {
+      "total": "All-time total",
+      "session": "This stream only"
+    }
+  },
+  "names": {
+    "type": "dropdown",
+    "label": "Show new names",
+    "value": "yes",
+    "options": {
+      "yes": "Yes",
+      "no": "No"
+    }
+  },
+  "currency": {
+    "type": "text",
+    "label": "Currency symbol (tips)",
+    "value": "$"
+  }
+}

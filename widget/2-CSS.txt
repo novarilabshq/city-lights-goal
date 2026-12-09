@@ -1,0 +1,12 @@
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap');
+html,body{margin:0;padding:0;background:transparent;overflow:hidden}
+#wrap{position:relative;width:100vw;max-width:960px;aspect-ratio:24/11;container-type:inline-size;font-family:'Chakra Petch','Trebuchet MS',sans-serif}
+#city{width:100%;height:100%;display:block}
+#hud{position:absolute;left:2.6cqw;top:2.2cqw;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.55)}
+#title{font-weight:600;font-size:2.4cqw;letter-spacing:.04em}
+#num{font-weight:700;font-size:5.6cqw;line-height:1.05;color:var(--accent,#ffd36b)}
+.done #num::after{content:' \2605'}
+#bar2{width:26cqw;height:.9cqw;border-radius:1cqw;background:rgba(255,255,255,.22);margin-top:.5cqw;overflow:hidden}
+#fill{height:100%;width:0;background:var(--accent,#ffd36b);transition:width .8s}
+#sub{font-weight:600;font-size:1.8cqw;margin-top:.5cqw}
+
