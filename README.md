@@ -6,7 +6,7 @@ A stream goal widget for StreamElements and OBS. Every new supporter lights up w
 
 ## Get City Lights Goal Pro - $4.99
 
-**[Buy on Gumroad - $4.99](GUMROAD_LINK)** (one-time payment, instant download)
+**[Buy on Gumroad - $4.99](https://plinthly.gumroad.com/l/citylightsgoal)** (one-time payment, instant download)
 
 - Follower, subscriber, donation and bits goals, any goal number
 - **9 themes:** Midnight, Synthwave, Winter, Sunset, Sakura, Neon Rain, Aurora, Halloween, Christmas
